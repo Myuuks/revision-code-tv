@@ -2,7 +2,7 @@
 
 Une appli pour TV Samsung qui ouvre l'espace élève Pass Rousseau et se pilote entièrement à la télécommande.
 
-C'est un module [TizenBrew](https://github.com/reisxd/TizenBrew). TizenBrew ouvre le site sur la TV et y ajoute `userScript.js`.
+C'est un module [TizenBrew](https://github.com/reisxd/TizenBrew). TizenBrew ouvre le site sur la TV et y ajoute `userScript.js`, un petit lanceur qui charge le vrai code (`app.js`) depuis GitHub.
 
 ## Ce que fait l'appli
 
@@ -38,7 +38,9 @@ Le module doit être dans un dépôt GitHub **public** : TizenBrew le téléchar
 
 ## Mettre à jour
 
-Modifie `userScript.js`, pousse sur GitHub, puis relance TizenBrew. jsDelivr garde une copie en cache jusqu'à 12 h. Pour forcer la mise à jour, crée un tag (`v1.0.1`) et mets `gh/Myuuks/revision-code-tv@v1.0.1` dans TizenBrew.
+Modifie `app.js`, pousse sur `main`, puis relance « Révision Code » sur la TV : la correction arrive en 5 minutes au plus (cache de `raw.githubusercontent.com`). La version affichée à l'ouverture dit laquelle tourne.
+
+Ne modifie `userScript.js` (le lanceur) qu'en dernier recours : il passe par jsDelivr, qui peut garder une ancienne version de la branche pendant des heures, même après un vidage de cache. Si tu dois le changer, crée un tag (`v1.3.1`) et mets `Myuuks/revision-code-tv@1.3.1` dans TizenBrew.
 
 ## Tester sur le PC
 
