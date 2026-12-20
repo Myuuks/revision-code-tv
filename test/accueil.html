@@ -44,4 +44,9 @@
   document.getElementById('lien-btn').addEventListener('click', function () { this.textContent = 'lien lancé'; });
 </script>
 <div id="page"><button id="tuile" style="position:relative;left:0;width:200px;height:120px">Tuile du fond</button></div>
+<!-- Comme le lecteur de séries : un bloc mis en plein écran. -->
+<div id="playerdiv" style="background:#333;padding:20px">
+  <button id="plein-ecran" onclick="document.getElementById('playerdiv').requestFullscreen()">Plein écran</button>
+  <button id="lecteur-ok" onclick="this.textContent='lecteur cliqué'">Réponse A</button>
+</div>
 <script src="../app.js"></script></body></html>

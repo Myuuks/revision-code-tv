@@ -6,7 +6,7 @@
   if (window.top !== window || window.__revisionCodeTv) return;
   window.__revisionCodeTv = true;
 
-  var VERSION = '1.4.2'; // affichée à l'ouverture : dit quelle version la TV a chargée
+  var VERSION = '1.4.3'; // affichée à l'ouverture : dit quelle version la TV a chargée
   var KEYS = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
     BACK: 10009, RED: 403, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
@@ -305,8 +305,20 @@
     'display:none';
   var current = null;
 
+  // En plein écran, seul l'élément plein écran (#playerdiv du lecteur) est affiché :
+  // le cadre et le bandeau doivent y être, sinon ils deviennent invisibles.
+  function overlayHost() {
+    var full = document.fullscreenElement || document.webkitFullscreenElement;
+    return full && full.tagName !== 'CANVAS' && full.tagName !== 'VIDEO' ? full : document.body;
+  }
+
+  function attachToScreen(el) {
+    var host = overlayHost();
+    if (host && el.parentNode !== host) host.appendChild(el);
+  }
+
   function drawRing() {
-    if (!ring.parentNode && document.body) document.body.appendChild(ring);
+    attachToScreen(ring);
     if (!current || !current.alive()) {
       ring.style.display = 'none';
       return;
@@ -417,8 +429,9 @@
       b.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;' +
         'background:#111;color:#fff;font:600 28px/1.3 sans-serif;padding:18px 32px;border-radius:12px;' +
         'box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:80%;text-align:center';
-      document.body.appendChild(b);
+      attachToScreen(b);
     }
+    attachToScreen(b);
     b.textContent = text;
     clearTimeout(banner.timer);
     b.style.fontSize = text.length > 200 ? '18px' : '28px';
@@ -595,6 +608,8 @@
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', drawRing, true);
     window.addEventListener('resize', drawRing);
+    document.addEventListener('fullscreenchange', drawRing);
+    document.addEventListener('webkitfullscreenchange', drawRing);
     // Le lecteur bouge tout seul, et une fenêtre peut recouvrir la sélection :
     // dans ce cas, on saute sur le premier bouton encore accessible.
     setInterval(function () {
