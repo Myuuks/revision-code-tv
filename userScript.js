@@ -6,7 +6,7 @@
   if (window.top !== window || window.__revisionCodeTv) return;
   window.__revisionCodeTv = true;
 
-  var VERSION = '1.1.0'; // affichée à l'ouverture : dit quelle version la TV a chargée
+  var VERSION = '1.2.0'; // affichée à l'ouverture : dit quelle version la TV a chargée
   var KEYS = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
     BACK: 10009, RED: 403, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
@@ -56,7 +56,16 @@
   }
 
   // La fenêtre (pop-up) ouverte au premier plan, s'il y en a une.
+  // Recalculée au plus toutes les 100 ms : elle sert pour chaque élément de la page.
+  var dialogCache = { time: 0, value: null };
   function openDialog() {
+    if (Date.now() - dialogCache.time > 100) {
+      dialogCache = { time: Date.now(), value: markedDialog() || centerLayer() };
+    }
+    return dialogCache.value;
+  }
+
+  function markedDialog() {
     var dialogs = document.querySelectorAll(DIALOGS);
     for (var i = dialogs.length - 1; i >= 0; i--) {
       var r = dialogs[i].getBoundingClientRect();
@@ -64,6 +73,18 @@
       if (r.width > 4 && r.height > 4 && shown) return dialogs[i];
     }
     return null;
+  }
+
+  // Fenêtre faite maison (celle « Reprendre votre dernière série ») : au centre de
+  // l'écran, un bloc en position fixe qui contient des boutons. La page normale,
+  // elle, défile : rien n'y est fixe au centre.
+  function centerLayer() {
+    var hit = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+    var layer = null;
+    for (var n = hit; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (getComputedStyle(n).position === 'fixed') layer = n;
+    }
+    return layer && layer.querySelector(CLICKABLE) ? layer : null;
   }
 
   // Fenêtre ouverte : seul son contenu compte, le reste de la page est derrière.
@@ -429,8 +450,16 @@
       (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '') +
       ' « ' + (el.textContent || '').trim().slice(0, 30) + ' »' : 'lecteur : ' + (el.name || 'réponse');
     var dialog = openDialog();
+    var centre = [];
+    for (var n = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2); n && n !== document.body && centre.length < 6; n = n.parentElement) {
+      var st = getComputedStyle(n);
+      centre.push(n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') +
+        (typeof n.className === 'string' && n.className ? '.' + n.className.trim().split(/\s+/).slice(0, 2).join('.') : '') +
+        (st.position !== 'static' ? '[' + st.position + ']' : ''));
+    }
     banner('v' + VERSION + ' · ' + what + ' · fenêtre : ' +
-      (dialog ? dialog.tagName.toLowerCase() + '.' + String(dialog.className).trim().split(/\s+/).join('.') : 'aucune'));
+      (dialog ? dialog.tagName.toLowerCase() + '.' + String(dialog.className).trim().split(/\s+/).join('.') : 'aucune') +
+      ' · centre : ' + centre.join(' < '));
   }
 
   // ---------- Télécommande ----------

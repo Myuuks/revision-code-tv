@@ -26,4 +26,12 @@
     <h3>Mode examen</h3><button id="lancer2" onclick="this.textContent='lancé 2'">Lancer !</button>
   </div>
 </div>
+<!-- Fenêtre faite maison, comme sur la TV : la page s'estompe, rien ne la recouvre,
+     et la fenêtre n'a aucune classe connue. -->
+<button id="ouvrir2" onclick="document.getElementById('maison').style.display='block';document.getElementById('page').style.opacity='.4'">Reprendre (maison)</button>
+<div id="maison" style="display:none;position:fixed;left:15%;top:15%;width:50%;height:60%;background:#fff;padding:20px;box-shadow:0 0 30px #000">
+  <button id="maison1" onclick="this.textContent='maison lancé 1'">Lancer !</button>
+  <button id="maison2" onclick="this.textContent='maison lancé 2'">Lancer !</button>
+</div>
+<div id="page"><button id="tuile" style="position:relative;left:0;width:200px;height:120px">Tuile du fond</button></div>
 <script src="../userScript.js"></script></body></html>
