@@ -35,10 +35,13 @@
   <!-- Faux boutons : de simples blocs que le site rend cliquables par script. -->
   <div style="margin:20px"><div id="bloc-appui" style="display:inline-block;background:#1bc0dd;color:#fff;padding:10px 20px">Lancer !</div></div>
   <div style="margin:20px"><div id="bloc-btn" class="mode-btn-lancer">Lancer !</div></div>
+  <!-- Comme sur la TV : un lien sans href, rendu cliquable par le site. -->
+  <p style="text-align:center"><a id="lien-btn" class="btn btn-info btn-lg" style="cursor:pointer;background:#01abc4;color:#fff;padding:10px">Lancer !</a></p>
 </div>
 <script>
   document.getElementById('bloc-appui').addEventListener('mousedown', function () { this.textContent = 'appui lancé'; });
   document.getElementById('bloc-btn').addEventListener('click', function () { this.textContent = 'btn lancé'; });
+  document.getElementById('lien-btn').addEventListener('click', function () { this.textContent = 'lien lancé'; });
 </script>
 <div id="page"><button id="tuile" style="position:relative;left:0;width:200px;height:120px">Tuile du fond</button></div>
 <script src="../app.js"></script></body></html>

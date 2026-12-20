@@ -6,7 +6,7 @@
   if (window.top !== window || window.__revisionCodeTv) return;
   window.__revisionCodeTv = true;
 
-  var VERSION = '1.4.1'; // affichée à l'ouverture : dit quelle version la TV a chargée
+  var VERSION = '1.4.2'; // affichée à l'ouverture : dit quelle version la TV a chargée
   var KEYS = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
     BACK: 10009, RED: 403, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
@@ -169,7 +169,7 @@
 
   function htmlTargets() {
     var found = Array.prototype.slice.call(document.querySelectorAll(CLICKABLE));
-    var others = document.querySelectorAll('div, span, li, img, svg, td, label, p');
+    var others = document.querySelectorAll('a, div, span, li, img, svg, td, label, p'); // a : liens sans href (« Lancer ! »)
     var dialog = openDialog();
     for (var i = 0; i < others.length; i++) {
       if (hasPointerCursor(others[i]) || looksLikeButton(others[i]) || hasJqueryClick(others[i]) ||
