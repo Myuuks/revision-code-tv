@@ -6,10 +6,13 @@
   if (window.top !== window || window.__revisionCodeTv) return;
   window.__revisionCodeTv = true;
 
+  var VERSION = '1.1.0'; // affichée à l'ouverture : dit quelle version la TV a chargée
   var KEYS = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
-    BACK: 10009, RED: 403, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
+    BACK: 10009, RED: 403, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
   };
+  var DIALOGS = '.modal.in, .modal.show, [role=dialog], [aria-modal=true], dialog[open]';
+  var DISMISS = '[data-dismiss="modal"], [data-bs-dismiss="modal"], .modal .close';
   var DIRECTIONS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
   var CREDS_KEY = 'revisionCodeTv.creds';
   var TRIED_KEY = 'revisionCodeTv.autoLoginTried';
@@ -25,8 +28,48 @@
     var r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) return false;
     var s = getComputedStyle(el);
+    // checkVisibility voit aussi un parent transparent ou masqué.
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0' &&
-      !el.disabled && el.getAttribute('tabindex') !== '-1' && el.getAttribute('aria-hidden') !== 'true';
+      !el.disabled && el.getAttribute('tabindex') !== '-1' && el.getAttribute('aria-hidden') !== 'true' &&
+      !isEmptyBox(el, s);
+  }
+
+  // Une zone cliquable sans rien dedans (ni texte, ni image, ni fond) : invisible à l'écran.
+  function isEmptyBox(el, s) {
+    if (/^(INPUT|SELECT|TEXTAREA|VIDEO|CANVAS|IMG|svg)$/.test(el.tagName)) return false;
+    if (el.textContent.trim() || el.querySelector('img, svg, canvas, video, input, i')) return false;
+    var painted = s.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor) ||
+      parseFloat(s.borderTopWidth) > 0 || parseFloat(s.borderLeftWidth) > 0;
+    return !painted && !hasCssIcon(el);
+  }
+
+  // Icône dessinée en CSS (::before d'une police d'icônes), sans texte dans la page.
+  function hasCssIcon(el) {
+    var nodes = [el].concat(Array.prototype.slice.call(el.querySelectorAll('*'), 0, 20));
+    return nodes.some(function (n) {
+      return ['::before', '::after'].some(function (p) {
+        var c = getComputedStyle(n, p).content;
+        return c && c !== 'none' && c !== 'normal' && c !== '""';
+      });
+    });
+  }
+
+  // La fenêtre (pop-up) ouverte au premier plan, s'il y en a une.
+  function openDialog() {
+    var dialogs = document.querySelectorAll(DIALOGS);
+    for (var i = dialogs.length - 1; i >= 0; i--) {
+      var r = dialogs[i].getBoundingClientRect();
+      var shown = !dialogs[i].checkVisibility || dialogs[i].checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      if (r.width > 4 && r.height > 4 && shown) return dialogs[i];
+    }
+    return null;
+  }
+
+  // Fenêtre ouverte : seul son contenu compte, le reste de la page est derrière.
+  function reachable(el) {
+    var dialog = openDialog();
+    return (!dialog || dialog.contains(el)) && isVisible(el) && !isCovered(el);
   }
 
   // Caché derrière une fenêtre (pop-up, fond grisé) : ce qui est au centre n'est pas lui.
@@ -54,7 +97,7 @@
     return {
       key: el,
       rect: function () { return el.getBoundingClientRect(); },
-      alive: function () { return document.contains(el) && isVisible(el) && !isCovered(el); },
+      alive: function () { return document.contains(el) && reachable(el); },
       select: function () {
         if (el.matches('input, textarea, select, a, button')) el.focus({ preventScroll: true });
       },
@@ -75,12 +118,16 @@
     var usable = found.filter(function (el, i) {
       if (found.indexOf(el) !== i) return false;
       if (el.tagName === 'CANVAS' && window.stage) return false; // remplacé par ses boutons
-      return isVisible(el) && !isCovered(el);
+      return reachable(el);
     });
     // Un bloc cliquable qui contient des boutons : on garde les boutons, pas le bloc.
-    return usable.filter(function (el) {
+    var kept = usable.filter(function (el) {
       return !usable.some(function (other) { return other !== el && el.contains(other); });
-    }).map(htmlTarget);
+    });
+    // La croix de fermeture en dernier : à l'ouverture, on tombe sur un vrai bouton.
+    return kept.filter(function (el) { return !el.matches(DISMISS); })
+      .concat(kept.filter(function (el) { return el.matches(DISMISS); }))
+      .map(htmlTarget);
   }
 
   // ---------- Cibles du lecteur de séries (canvas) ----------
@@ -126,7 +173,11 @@
     return {
       key: obj,
       rect: rect,
-      alive: function () { var r = rect(); return isShown(obj) && r.width > 4 && !isCovered(canvas, r); },
+      alive: function () {
+        var r = rect();
+        var dialog = openDialog();
+        return isShown(obj) && r.width > 4 && !isCovered(canvas, r) && (!dialog || dialog.contains(canvas));
+      },
       select: function () { if (document.activeElement) document.activeElement.blur(); },
       activate: function () {
         var r = rect();
@@ -152,7 +203,8 @@
 
   function canvasTargets() {
     var canvas = playerCanvas();
-    if (!canvas) return [];
+    var dialog = openDialog();
+    if (!canvas || (dialog && !dialog.contains(canvas))) return [];
     var cr = canvas.getBoundingClientRect();
     var found = [];
     (function walk(obj) {
@@ -358,7 +410,7 @@
 
   // Retour ferme d'abord une fenêtre ouverte, au lieu de quitter la page.
   function closePopup() {
-    var buttons = document.querySelectorAll('[data-dismiss="modal"], [data-bs-dismiss="modal"], .modal .close');
+    var buttons = document.querySelectorAll(DISMISS);
     for (var i = 0; i < buttons.length; i++) {
       if (isVisible(buttons[i]) && !isCovered(buttons[i])) {
         buttons[i].click();
@@ -368,6 +420,17 @@
       }
     }
     return false;
+  }
+
+  // Touche verte : ce qui est sélectionné, pour comprendre un écran qui bloque (photo à envoyer).
+  function describeSelection() {
+    var el = current && current.key;
+    var what = !el ? 'rien' : el.tagName ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+      (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '') +
+      ' « ' + (el.textContent || '').trim().slice(0, 30) + ' »' : 'lecteur : ' + (el.name || 'réponse');
+    var dialog = openDialog();
+    banner('v' + VERSION + ' · ' + what + ' · fenêtre : ' +
+      (dialog ? dialog.tagName.toLowerCase() + '.' + String(dialog.className).trim().split(/\s+/).join('.') : 'aucune'));
   }
 
   // ---------- Télécommande ----------
@@ -412,6 +475,10 @@
       e.preventDefault();
       forgetCreds();
     }
+    if (code === KEYS.GREEN) {
+      e.preventDefault();
+      describeSelection();
+    }
   }
 
   function start() {
@@ -429,6 +496,7 @@
     }, 300);
     handleLoginPage();
     if (!current) move('down');
+    if (!document.getElementById('revision-code-tv-banner')) banner('Révision Code v' + VERSION);
   }
 
   if (document.readyState === 'loading') {

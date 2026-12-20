@@ -1,12 +1,12 @@
 {
   "name": "revision-code-tv",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Révision du code de la route à la télécommande (Pass Rousseau) : navigation aux flèches et connexion automatique.",
   "packageType": "mods",
   "appName": "Révision Code",
   "websiteURL": "https://eleve.codesrousseau.fr/vues/acces_eleve/login",
   "main": "userScript.js",
   "evaluateScriptOnDocumentStart": false,
-  "keys": ["MediaPlayPause", "MediaPlay", "MediaPause", "ColorF0Red"],
+  "keys": ["MediaPlayPause", "MediaPlay", "MediaPause", "ColorF0Red", "ColorF1Green"],
   "license": "MIT"
 }

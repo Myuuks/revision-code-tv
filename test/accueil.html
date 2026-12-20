@@ -6,9 +6,10 @@
   .modal.in { display:block; }
   .modal-content { position:relative; margin:80px auto; width:600px; background:#fff; padding:30px; }
   .close { position:absolute; right:12px; top:8px; cursor:pointer; }
+  .icone-off::before { content:"⏻"; font-size:30px; }
 </style></head>
 <body style="font:20px sans-serif;padding:40px"><h1>Connecté</h1>
-<a href="login.html">Se déconnecter</a> <button id="serie" onclick="this.textContent='cliqué'">Série 1</button>
+<a href="login.html">Se déconnecter</a> <a href="#off" id="off"><span class="icone-off"></span></a> <button id="serie" onclick="this.textContent='cliqué'">Série 1</button>
 <div class="carte" onclick="this.textContent='carte cliquée'"></div>
 <button id="ouvrir" onclick="document.getElementById('fenetre').classList.add('in')">Reprendre</button>
 
@@ -18,6 +19,9 @@
   <div class="modal-content">
     <button type="button" class="close" data-dismiss="modal"
       onclick="document.getElementById('fenetre').classList.remove('in')">×</button>
+    <!-- Pièges vus sur la TV : zones cliquables présentes mais invisibles. -->
+    <a href="#" id="piege-vide" style="position:absolute;left:100px;top:60px;width:180px;height:160px"></a>
+    <div style="opacity:0"><button id="piege-transparent">caché</button></div>
     <h3>Mode pédagogique</h3><button id="lancer1" onclick="this.textContent='lancé 1'">Lancer !</button>
     <h3>Mode examen</h3><button id="lancer2" onclick="this.textContent='lancé 2'">Lancer !</button>
   </div>
