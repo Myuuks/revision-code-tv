@@ -1,4 +1,25 @@
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Accueil maquette</title></head>
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Accueil maquette</title>
+<style>
+  .carte { display:inline-block; width:260px; height:220px; margin:20px; background:#ddd; cursor:pointer; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.6); }
+  .modal { position:fixed; inset:0; display:none; }
+  .modal.in { display:block; }
+  .modal-content { position:relative; margin:80px auto; width:600px; background:#fff; padding:30px; }
+  .close { position:absolute; right:12px; top:8px; cursor:pointer; }
+</style></head>
 <body style="font:20px sans-serif;padding:40px"><h1>Connecté</h1>
-<a href="login.html">Se déconnecter</a> <button onclick="this.textContent='cliqué'">Série 1</button>
+<a href="login.html">Se déconnecter</a> <button id="serie" onclick="this.textContent='cliqué'">Série 1</button>
+<div class="carte" onclick="this.textContent='carte cliquée'"></div>
+<button id="ouvrir" onclick="document.getElementById('fenetre').classList.add('in')">Reprendre</button>
+
+<!-- Comme la fenêtre « Reprendre votre dernière série » du site. -->
+<div class="modal" id="fenetre" tabindex="-1">
+  <div class="modal-backdrop"></div>
+  <div class="modal-content">
+    <button type="button" class="close" data-dismiss="modal"
+      onclick="document.getElementById('fenetre').classList.remove('in')">×</button>
+    <h3>Mode pédagogique</h3><button id="lancer1" onclick="this.textContent='lancé 1'">Lancer !</button>
+    <h3>Mode examen</h3><button id="lancer2" onclick="this.textContent='lancé 2'">Lancer !</button>
+  </div>
+</div>
 <script src="../userScript.js"></script></body></html>

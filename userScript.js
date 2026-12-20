@@ -29,6 +29,16 @@
       !el.disabled && el.getAttribute('tabindex') !== '-1' && el.getAttribute('aria-hidden') !== 'true';
   }
 
+  // Caché derrière une fenêtre (pop-up, fond grisé) : ce qui est au centre n'est pas lui.
+  function isCovered(el, r) {
+    r = r || el.getBoundingClientRect();
+    var x = r.left + r.width / 2;
+    var y = r.top + r.height / 2;
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+    var hit = document.elementFromPoint(x, y);
+    return !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
+  }
+
   function hasPointerCursor(el) {
     if (getComputedStyle(el).cursor !== 'pointer') return false;
     var parent = el.parentElement;
@@ -44,7 +54,7 @@
     return {
       key: el,
       rect: function () { return el.getBoundingClientRect(); },
-      alive: function () { return document.contains(el) && isVisible(el); },
+      alive: function () { return document.contains(el) && isVisible(el) && !isCovered(el); },
       select: function () {
         if (el.matches('input, textarea, select, a, button')) el.focus({ preventScroll: true });
       },
@@ -62,18 +72,15 @@
     for (var i = 0; i < others.length; i++) {
       if (hasPointerCursor(others[i])) found.push(others[i]);
     }
-    var kept = [];
-    for (var j = 0; j < found.length; j++) {
-      var el = found[j];
-      if (el.tagName === 'CANVAS' && window.stage) continue; // remplacé par ses boutons
-      if (kept.indexOf(el) !== -1 || !isVisible(el)) continue;
-      var nested = false;
-      for (var k = 0; k < kept.length; k++) {
-        if (kept[k].contains(el)) { nested = true; break; }
-      }
-      if (!nested) kept.push(el);
-    }
-    return kept.map(htmlTarget);
+    var usable = found.filter(function (el, i) {
+      if (found.indexOf(el) !== i) return false;
+      if (el.tagName === 'CANVAS' && window.stage) return false; // remplacé par ses boutons
+      return isVisible(el) && !isCovered(el);
+    });
+    // Un bloc cliquable qui contient des boutons : on garde les boutons, pas le bloc.
+    return usable.filter(function (el) {
+      return !usable.some(function (other) { return other !== el && el.contains(other); });
+    }).map(htmlTarget);
   }
 
   // ---------- Cibles du lecteur de séries (canvas) ----------
@@ -119,7 +126,7 @@
     return {
       key: obj,
       rect: rect,
-      alive: function () { return isShown(obj) && rect().width > 4; },
+      alive: function () { var r = rect(); return isShown(obj) && r.width > 4 && !isCovered(canvas, r); },
       select: function () { if (document.activeElement) document.activeElement.blur(); },
       activate: function () {
         var r = rect();
@@ -156,12 +163,12 @@
         var r = t.rect();
         var small = r.width * r.height < cr.width * cr.height * 0.25; // pas le fond entier
         var inside = r.right > cr.left && r.left < cr.right && r.bottom > cr.top && r.top < cr.bottom;
-        if (r.width > 4 && small && inside && obj.enabled !== false) found.push(t);
+        if (r.width > 4 && small && inside && obj.enabled !== false && !isCovered(canvas, r)) found.push(t);
       }
       (obj.children || []).forEach(walk);
     })(window.stage);
     // Barre cachée pendant la lecture : on garde le canvas pour pouvoir l'appeler.
-    if (!found.length) {
+    if (!found.length && !isCovered(canvas)) {
       found.push({
         key: canvas,
         rect: function () { return canvas.getBoundingClientRect(); },
@@ -293,7 +300,7 @@
     if (!b) {
       b = document.createElement('div');
       b.id = 'revision-code-tv-banner';
-      b.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:2147483647;' +
+      b.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;' +
         'background:#111;color:#fff;font:600 28px/1.3 sans-serif;padding:18px 32px;border-radius:12px;' +
         'box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:80%;text-align:center';
       document.body.appendChild(b);
@@ -349,6 +356,20 @@
     if (submit) submit.click(); else form.submit();
   }
 
+  // Retour ferme d'abord une fenêtre ouverte, au lieu de quitter la page.
+  function closePopup() {
+    var buttons = document.querySelectorAll('[data-dismiss="modal"], [data-bs-dismiss="modal"], .modal .close');
+    for (var i = 0; i < buttons.length; i++) {
+      if (isVisible(buttons[i]) && !isCovered(buttons[i])) {
+        buttons[i].click();
+        current = null;
+        setTimeout(function () { move('down'); }, 400);
+        return true;
+      }
+    }
+    return false;
+  }
+
   // ---------- Télécommande ----------
   function onKey(e) {
     var code = e.keyCode;
@@ -377,6 +398,7 @@
     }
     if (code === KEYS.BACK) {
       if (typing) { e.preventDefault(); focused.blur(); return; }
+      if (closePopup()) { e.preventDefault(); return; }
       if (document.getElementById('auth-form')) return; // laisse la TV quitter l'appli
       e.preventDefault();
       history.back();
@@ -396,7 +418,15 @@
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', drawRing, true);
     window.addEventListener('resize', drawRing);
-    setInterval(drawRing, 300); // le lecteur bouge tout seul
+    // Le lecteur bouge tout seul, et une fenêtre peut recouvrir la sélection :
+    // dans ce cas, on saute sur le premier bouton encore accessible.
+    setInterval(function () {
+      if (current && !current.alive()) {
+        current = null;
+        move('down');
+      }
+      drawRing();
+    }, 300);
     handleLoginPage();
     if (!current) move('down');
   }
