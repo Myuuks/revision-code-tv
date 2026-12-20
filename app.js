@@ -6,7 +6,7 @@
   if (window.top !== window || window.__revisionCodeTv) return;
   window.__revisionCodeTv = true;
 
-  var VERSION = '1.4.0'; // affichée à l'ouverture : dit quelle version la TV a chargée
+  var VERSION = '1.4.1'; // affichée à l'ouverture : dit quelle version la TV a chargée
   var KEYS = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
     BACK: 10009, RED: 403, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
@@ -409,7 +409,7 @@
     banner('Identifiants oubliés. Tape-les à nouveau pour les enregistrer.');
   }
 
-  function banner(text) {
+  function banner(text, duration) {
     var b = document.getElementById('revision-code-tv-banner');
     if (!b) {
       b = document.createElement('div');
@@ -421,7 +421,10 @@
     }
     b.textContent = text;
     clearTimeout(banner.timer);
-    banner.timer = setTimeout(function () { b.remove(); }, 6000);
+    b.style.fontSize = text.length > 200 ? '18px' : '28px';
+    b.style.textAlign = text.length > 200 ? 'left' : 'center';
+    b.style.maxWidth = text.length > 200 ? '94%' : '80%';
+    banner.timer = setTimeout(function () { b.remove(); }, duration || 6000);
   }
 
   function addForgetButton(form) {
@@ -500,7 +503,44 @@
     }
     banner('v' + VERSION + ' · ' + what + ' · fenêtre : ' +
       (dialog ? dialog.tagName.toLowerCase() + '.' + String(dialog.className).trim().split(/\s+/).join('.') : 'aucune') +
-      ' · centre : ' + centre.join(' < '));
+      ' · centre : ' + centre.join(' < ') + ' · iframes : ' + document.querySelectorAll('iframe').length +
+      ' · ' + describeLaunchButtons(), 30000);
+  }
+
+  function nodeName(n) {
+    var st = getComputedStyle(n);
+    return n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') +
+      (typeof n.className === 'string' && n.className ? '.' + n.className.trim().split(/\s+/).slice(0, 3).join('.') : '') +
+      (st.position !== 'static' ? '[' + st.position + ']' : '');
+  }
+
+  // Pourquoi les « Lancer ! » ne sont pas sélectionnables : leur construction et
+  // chaque test qu'ils passent ou ratent, pour corriger depuis une photo.
+  function describeLaunchButtons() {
+    var all = document.querySelectorAll('body *');
+    var found = [];
+    for (var i = 0; i < all.length && found.length < 2; i++) {
+      var own = Array.prototype.some.call(all[i].childNodes, function (c) {
+        return c.nodeType === 3 && /lancer/i.test(c.textContent);
+      });
+      var box = all[i].getBoundingClientRect();
+      if (own && box.width > 0 && box.height > 0 && all[i].id !== 'revision-code-tv-banner') found.push(all[i]);
+    }
+    if (!found.length) return 'aucun texte « Lancer » dans la page';
+    return found.map(function (el) {
+      var chain = [];
+      for (var n = el; n && n !== document.body && chain.length < 4; n = n.parentElement) chain.push(nodeName(n));
+      var st = getComputedStyle(el);
+      var r = el.getBoundingClientRect();
+      var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      var dialog = openDialog();
+      return '[' + chain.join(' < ') + ' | curseur ' + st.cursor + ' | fond ' + st.backgroundColor +
+        ' | ' + Math.round(r.width) + 'x' + Math.round(r.height) +
+        ' | visible ' + isVisible(el) + ' | couvert ' + isCovered(el) + (hit ? ' par ' + nodeName(hit) : '') +
+        ' | dans fenêtre ' + (!dialog || dialog.contains(el)) +
+        ' | cliquable ' + el.matches(CLICKABLE) + '/' + looksLikeButton(el) + '/' + hasJqueryClick(el) + '/' + isColoredLabel(el) +
+        ' | onclick ' + (typeof el.onclick === 'function' || (el.parentElement && typeof el.parentElement.onclick === 'function')) + ']';
+    }).join(' ');
   }
 
   // ---------- Télécommande ----------
