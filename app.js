@@ -6,7 +6,7 @@
   if (window.top !== window || window.__revisionCodeTv) return;
   window.__revisionCodeTv = true;
 
-  var VERSION = '1.3.0'; // affichée à l'ouverture : dit quelle version la TV a chargée
+  var VERSION = '1.4.0'; // affichée à l'ouverture : dit quelle version la TV a chargée
   var KEYS = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
     BACK: 10009, RED: 403, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
@@ -114,6 +114,18 @@
       (el.tagName === 'INPUT' && /^(text|password|email|search|number|tel|url)$/i.test(el.type)));
   }
 
+  // Appui complet au centre de l'élément, comme un doigt ou une souris.
+  function press(el) {
+    var r = el.getBoundingClientRect();
+    var init = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+      bubbles: true, cancelable: true, view: window, button: 0 };
+    if (window.PointerEvent) el.dispatchEvent(new PointerEvent('pointerdown', init));
+    el.dispatchEvent(new MouseEvent('mousedown', init));
+    if (window.PointerEvent) el.dispatchEvent(new PointerEvent('pointerup', init));
+    el.dispatchEvent(new MouseEvent('mouseup', init));
+    el.click();
+  }
+
   function htmlTarget(el) {
     return {
       key: el,
@@ -125,16 +137,45 @@
       activate: function () {
         if (isTextField(el)) { el.focus(); el.click(); return; } // ouvre le clavier de la TV
         if (el.tagName === 'VIDEO') { if (el.paused) el.play(); else el.pause(); return; }
-        el.click();
+        if (el.matches('a[href], button, input, select, label')) { el.click(); return; }
+        press(el); // bloc rendu cliquable par le site : il peut écouter l'appui, pas le clic
       }
     };
+  }
+
+  // Boutons sans balise ni curseur de bouton (« Lancer ! » de la fenêtre Reprendre) :
+  // on les reconnaît à leur nom de style, à un clic jQuery, ou à leur allure.
+  function looksLikeButton(el) {
+    return typeof el.className === 'string' && /(^|[\s_-])(btn|button|bouton)/i.test(el.className);
+  }
+
+  function hasJqueryClick(el) {
+    var jq = window.jQuery;
+    var events = jq && jq._data && jq._data(el, 'events');
+    return !!(events && (events.click || events.mousedown || events.touchstart || events.tap));
+  }
+
+  // Petit bloc coloré avec un texte court : l'allure d'un bouton.
+  function isColoredLabel(el) {
+    var text = el.textContent.trim();
+    if (!text || text.length > 30 || el.children.length > 2) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width > window.innerWidth * 0.4 || r.height > 120) return false;
+    var bg = getComputedStyle(el).backgroundColor;
+    if (/rgba\(0, 0, 0, 0\)|transparent/.test(bg)) return false;
+    var parentBg = el.parentElement ? getComputedStyle(el.parentElement).backgroundColor : '';
+    return bg !== parentBg;
   }
 
   function htmlTargets() {
     var found = Array.prototype.slice.call(document.querySelectorAll(CLICKABLE));
     var others = document.querySelectorAll('div, span, li, img, svg, td, label, p');
+    var dialog = openDialog();
     for (var i = 0; i < others.length; i++) {
-      if (hasPointerCursor(others[i])) found.push(others[i]);
+      if (hasPointerCursor(others[i]) || looksLikeButton(others[i]) || hasJqueryClick(others[i]) ||
+          (dialog && dialog.contains(others[i]) && isColoredLabel(others[i]))) {
+        found.push(others[i]);
+      }
     }
     var usable = found.filter(function (el, i) {
       if (found.indexOf(el) !== i) return false;

@@ -32,6 +32,13 @@
 <div id="maison" style="display:none;position:fixed;left:15%;top:15%;width:50%;height:60%;background:#fff;padding:20px;box-shadow:0 0 30px #000">
   <button id="maison1" onclick="this.textContent='maison lancé 1'">Lancer !</button>
   <button id="maison2" onclick="this.textContent='maison lancé 2'">Lancer !</button>
+  <!-- Faux boutons : de simples blocs que le site rend cliquables par script. -->
+  <div style="margin:20px"><div id="bloc-appui" style="display:inline-block;background:#1bc0dd;color:#fff;padding:10px 20px">Lancer !</div></div>
+  <div style="margin:20px"><div id="bloc-btn" class="mode-btn-lancer">Lancer !</div></div>
 </div>
+<script>
+  document.getElementById('bloc-appui').addEventListener('mousedown', function () { this.textContent = 'appui lancé'; });
+  document.getElementById('bloc-btn').addEventListener('click', function () { this.textContent = 'btn lancé'; });
+</script>
 <div id="page"><button id="tuile" style="position:relative;left:0;width:200px;height:120px">Tuile du fond</button></div>
 <script src="../app.js"></script></body></html>
