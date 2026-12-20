@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Maquette connexion</title></head>
+<body style="font:20px sans-serif;padding:40px">
+<p id="msg"></p>
+<form id="auth-form" action="check.html" method="get">
+  <label for="auth-identifier-input">Identifiant</label><br>
+  <input type="text" id="auth-identifier-input" name="_username" required><br><br>
+  <label for="auth-password-input">Mot de passe</label><br>
+  <input type="password" id="auth-password-input" name="_password" required><br><br>
+  <button type="submit">Je me connecte</button>
+</form>
+<script>if (location.search.includes('erreur')) document.getElementById('msg').textContent = 'Identifiants incorrects';</script>
+<script src="../userScript.js"></script>
+</body></html>

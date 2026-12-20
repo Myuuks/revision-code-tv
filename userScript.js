@@ -1,0 +1,409 @@
+// Révision Code TV : injecté par TizenBrew dans chaque page du site élève.
+// Flèches = se déplacer, OK = cliquer, Retour = page précédente,
+// Lecture/Pause = la série en cours. Les identifiants restent sur la TV.
+(function () {
+  'use strict';
+  if (window.top !== window || window.__revisionCodeTv) return;
+  window.__revisionCodeTv = true;
+
+  var KEYS = {
+    LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
+    BACK: 10009, RED: 403, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
+  };
+  var DIRECTIONS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
+  var CREDS_KEY = 'revisionCodeTv.creds';
+  var TRIED_KEY = 'revisionCodeTv.autoLoginTried';
+  var CLICKABLE = 'a[href], button, input:not([type=hidden]), select, textarea, video, ' +
+    '[onclick], [role=button], [role=link], [role=radio], [role=checkbox], [tabindex]';
+
+  // Une "cible" = quelque chose qu'on peut sélectionner : un élément HTML,
+  // ou un bouton dessiné dans le lecteur de séries (canvas EaselJS).
+  // { key, rect(): DOMRect-like, activate(), focusable? }
+
+  // ---------- Cibles HTML ----------
+  function isVisible(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    var s = getComputedStyle(el);
+    return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0' &&
+      !el.disabled && el.getAttribute('tabindex') !== '-1' && el.getAttribute('aria-hidden') !== 'true';
+  }
+
+  function hasPointerCursor(el) {
+    if (getComputedStyle(el).cursor !== 'pointer') return false;
+    var parent = el.parentElement;
+    return !parent || getComputedStyle(parent).cursor !== 'pointer';
+  }
+
+  function isTextField(el) {
+    return !!el && (el.tagName === 'TEXTAREA' ||
+      (el.tagName === 'INPUT' && /^(text|password|email|search|number|tel|url)$/i.test(el.type)));
+  }
+
+  function htmlTarget(el) {
+    return {
+      key: el,
+      rect: function () { return el.getBoundingClientRect(); },
+      alive: function () { return document.contains(el) && isVisible(el); },
+      select: function () {
+        if (el.matches('input, textarea, select, a, button')) el.focus({ preventScroll: true });
+      },
+      activate: function () {
+        if (isTextField(el)) { el.focus(); el.click(); return; } // ouvre le clavier de la TV
+        if (el.tagName === 'VIDEO') { if (el.paused) el.play(); else el.pause(); return; }
+        el.click();
+      }
+    };
+  }
+
+  function htmlTargets() {
+    var found = Array.prototype.slice.call(document.querySelectorAll(CLICKABLE));
+    var others = document.querySelectorAll('div, span, li, img, svg, td, label, p');
+    for (var i = 0; i < others.length; i++) {
+      if (hasPointerCursor(others[i])) found.push(others[i]);
+    }
+    var kept = [];
+    for (var j = 0; j < found.length; j++) {
+      var el = found[j];
+      if (el.tagName === 'CANVAS' && window.stage) continue; // remplacé par ses boutons
+      if (kept.indexOf(el) !== -1 || !isVisible(el)) continue;
+      var nested = false;
+      for (var k = 0; k < kept.length; k++) {
+        if (kept[k].contains(el)) { nested = true; break; }
+      }
+      if (!nested) kept.push(el);
+    }
+    return kept.map(htmlTarget);
+  }
+
+  // ---------- Cibles du lecteur de séries (canvas) ----------
+  function playerCanvas() {
+    var stage = window.stage;
+    return stage && stage.canvas && document.contains(stage.canvas) ? stage.canvas : null;
+  }
+
+  // Rectangle d'un objet EaselJS, en pixels du canvas.
+  function stageRect(obj) {
+    var b = obj.getBounds && obj.getBounds();
+    if (b) {
+      var p1 = obj.localToGlobal(b.x, b.y);
+      var p2 = obj.localToGlobal(b.x + b.width, b.y + b.height);
+      return { x1: Math.min(p1.x, p2.x), y1: Math.min(p1.y, p2.y), x2: Math.max(p1.x, p2.x), y2: Math.max(p1.y, p2.y) };
+    }
+    // Boutons de la barre : des formes centrées sans taille déclarée.
+    var kids = (obj.children || []).filter(function (c) { return c.visible; });
+    if (!kids.length) return null;
+    var cx = 0;
+    var cy = 0;
+    kids.forEach(function (c) { cx += c.x; cy += c.y; });
+    cx /= kids.length;
+    cy /= kids.length;
+    var a = obj.localToGlobal(0, 0);
+    var c2 = obj.localToGlobal(cx * 2, cy * 2);
+    return { x1: Math.min(a.x, c2.x), y1: Math.min(a.y, c2.y), x2: Math.max(a.x, c2.x), y2: Math.max(a.y, c2.y) };
+  }
+
+  function canvasTarget(canvas, obj) {
+    function rect() {
+      var cr = canvas.getBoundingClientRect();
+      var sx = cr.width / canvas.width;
+      var sy = cr.height / canvas.height;
+      var r = stageRect(obj);
+      if (!r) return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+      var left = cr.left + r.x1 * sx;
+      var top = cr.top + r.y1 * sy;
+      var width = (r.x2 - r.x1) * sx;
+      var height = (r.y2 - r.y1) * sy;
+      return { left: left, top: top, width: width, height: height, right: left + width, bottom: top + height };
+    }
+    return {
+      key: obj,
+      rect: rect,
+      alive: function () { return isShown(obj) && rect().width > 4; },
+      select: function () { if (document.activeElement) document.activeElement.blur(); },
+      activate: function () {
+        var r = rect();
+        tap(canvas, r.left + r.width / 2, r.top + r.height / 2);
+      }
+    };
+  }
+
+  function isShown(obj) {
+    for (var o = obj; o; o = o.parent) {
+      if (!o.visible || o.alpha === 0) return false;
+    }
+    return obj.enabled !== false;
+  }
+
+  // Le lecteur écoute les vrais événements souris du canvas : on les simule.
+  function tap(canvas, x, y) {
+    var init = { clientX: x, clientY: y, bubbles: true, cancelable: true, view: window, button: 0 };
+    canvas.dispatchEvent(new MouseEvent('mousedown', init));
+    window.dispatchEvent(new MouseEvent('mouseup', init));
+    canvas.dispatchEvent(new MouseEvent('click', init));
+  }
+
+  function canvasTargets() {
+    var canvas = playerCanvas();
+    if (!canvas) return [];
+    var cr = canvas.getBoundingClientRect();
+    var found = [];
+    (function walk(obj) {
+      if (!obj || !obj.visible || obj.alpha === 0) return;
+      if (obj !== window.stage && obj.hasEventListener &&
+          (obj.hasEventListener('mousedown') || obj.hasEventListener('click'))) {
+        var t = canvasTarget(canvas, obj);
+        var r = t.rect();
+        var small = r.width * r.height < cr.width * cr.height * 0.25; // pas le fond entier
+        var inside = r.right > cr.left && r.left < cr.right && r.bottom > cr.top && r.top < cr.bottom;
+        if (r.width > 4 && small && inside && obj.enabled !== false) found.push(t);
+      }
+      (obj.children || []).forEach(walk);
+    })(window.stage);
+    // Barre cachée pendant la lecture : on garde le canvas pour pouvoir l'appeler.
+    if (!found.length) {
+      found.push({
+        key: canvas,
+        rect: function () { return canvas.getBoundingClientRect(); },
+        alive: function () { return document.contains(canvas); },
+        select: function () {},
+        activate: function () {
+          var r = canvas.getBoundingClientRect();
+          tap(canvas, r.left + r.width / 2, r.top + r.height / 2);
+        }
+      });
+    }
+    return found;
+  }
+
+
+  // ---------- Sélection et repère visuel ----------
+  var ring = document.createElement('div');
+  ring.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;' +
+    'border:5px solid #ffcc00;border-radius:8px;box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 24px #ffcc00;' +
+    'display:none';
+  var current = null;
+
+  function drawRing() {
+    if (!ring.parentNode && document.body) document.body.appendChild(ring);
+    if (!current || !current.alive()) {
+      ring.style.display = 'none';
+      return;
+    }
+    var r = current.rect();
+    ring.style.display = 'block';
+    ring.style.left = (r.left - 8) + 'px';
+    ring.style.top = (r.top - 8) + 'px';
+    ring.style.width = (r.width + 6) + 'px';
+    ring.style.height = (r.height + 6) + 'px';
+  }
+
+  function select(target) {
+    current = target;
+    if (target) {
+      var r = target.rect();
+      if (r.top < 0 || r.bottom > window.innerHeight) {
+        window.scrollBy(0, r.top + r.height / 2 - window.innerHeight / 2);
+      }
+      target.select();
+    }
+    drawRing();
+  }
+
+  function center(r) {
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  // Le plus proche dans la direction, en pénalisant l'écart sur l'autre axe.
+  function nearest(direction, from, list) {
+    var a = center(from);
+    var best = null;
+    var bestScore = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var b = center(list[i].rect());
+      var dx = b.x - a.x;
+      var dy = b.y - a.y;
+      var main = { left: -dx, right: dx, up: -dy, down: dy }[direction];
+      var side = direction === 'left' || direction === 'right' ? dy : dx;
+      if (main <= 1) continue;
+      var score = main + Math.abs(side) * 2.5;
+      if (score < bestScore) { bestScore = score; best = list[i]; }
+    }
+    return best;
+  }
+
+  function onScreen(t) {
+    var r = t.rect();
+    return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+  }
+
+  function sameAs(a, b) {
+    return a && b && a.key === b.key;
+  }
+
+  function move(direction) {
+    var inPlayer = canvasTargets();
+    var list = inPlayer.concat(htmlTargets());
+    var stillThere = current && list.filter(function (t) { return sameAs(t, current); })[0];
+    if (!stillThere || !onScreen(stillThere)) {
+      var visible = list.filter(onScreen);
+      if (visible.length) return select(visible[0]);
+      return scrollPage(direction);
+    }
+    current = stillThere;
+    var notCurrent = function (t) { return !sameAs(t, current); };
+    // Dans le lecteur, on reste dans le lecteur tant qu'il y a un bouton dans cette direction.
+    var next = inPlayer.indexOf(stillThere) !== -1 ? nearest(direction, current.rect(), inPlayer.filter(notCurrent)) : null;
+    next = next || nearest(direction, current.rect(), list.filter(notCurrent));
+    if (next) return select(next);
+    scrollPage(direction);
+  }
+
+  function scrollPage(direction) {
+    var step = window.innerHeight * 0.4;
+    if (direction === 'up') window.scrollBy(0, -step);
+    if (direction === 'down') window.scrollBy(0, step);
+    drawRing();
+  }
+
+  function playPause() {
+    if (window.player && typeof window.player.playPause === 'function' && playerCanvas()) {
+      window.player.playPause();
+      return true;
+    }
+    var v = document.querySelector('video');
+    if (!v) return false;
+    if (v.paused) v.play(); else v.pause();
+    return true;
+  }
+
+  // ---------- Connexion automatique ----------
+  function loadCreds() {
+    try { return JSON.parse(localStorage.getItem(CREDS_KEY)); } catch (e) { return null; }
+  }
+
+  function forgetCreds() {
+    localStorage.removeItem(CREDS_KEY);
+    sessionStorage.removeItem(TRIED_KEY);
+    banner('Identifiants oubliés. Tape-les à nouveau pour les enregistrer.');
+  }
+
+  function banner(text) {
+    var b = document.getElementById('revision-code-tv-banner');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'revision-code-tv-banner';
+      b.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:2147483647;' +
+        'background:#111;color:#fff;font:600 28px/1.3 sans-serif;padding:18px 32px;border-radius:12px;' +
+        'box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:80%;text-align:center';
+      document.body.appendChild(b);
+    }
+    b.textContent = text;
+    clearTimeout(banner.timer);
+    banner.timer = setTimeout(function () { b.remove(); }, 6000);
+  }
+
+  function addForgetButton(form) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Oublier les identifiants enregistrés sur la TV';
+    button.className = 'btn btn-link btn-block';
+    button.addEventListener('click', function () { forgetCreds(); button.remove(); });
+    form.parentNode.insertBefore(button, form.nextSibling);
+  }
+
+  function handleLoginPage() {
+    var form = document.getElementById('auth-form');
+    if (!form) {
+      sessionStorage.removeItem(TRIED_KEY); // connecté : on réarme la connexion auto
+      return;
+    }
+    var user = document.getElementById('auth-identifier-input');
+    var pass = document.getElementById('auth-password-input');
+    if (!user || !pass) return;
+
+    form.addEventListener('submit', function () {
+      if (user.value && pass.value) {
+        localStorage.setItem(CREDS_KEY, JSON.stringify({ user: user.value, pass: pass.value }));
+      }
+    });
+
+    var creds = loadCreds();
+    if (!creds) {
+      select(htmlTarget(user));
+      banner('Connecte-toi une fois : tes identifiants resteront enregistrés sur la TV.');
+      return;
+    }
+    addForgetButton(form);
+    if (sessionStorage.getItem(TRIED_KEY)) {
+      banner('La connexion automatique a échoué. Vérifie ton identifiant et ton mot de passe.');
+      user.value = creds.user;
+      select(htmlTarget(pass));
+      return;
+    }
+    sessionStorage.setItem(TRIED_KEY, '1');
+    user.value = creds.user;
+    pass.value = creds.pass;
+    banner('Connexion automatique…');
+    var submit = form.querySelector('[type=submit]');
+    if (submit) submit.click(); else form.submit();
+  }
+
+  // ---------- Télécommande ----------
+  function onKey(e) {
+    var code = e.keyCode;
+    var focused = document.activeElement;
+    var typing = isTextField(focused);
+
+    if (DIRECTIONS[code]) {
+      // Dans un champ, gauche/droite déplacent le curseur du texte.
+      if (typing && (code === KEYS.LEFT || code === KEYS.RIGHT)) return;
+      if (focused && focused.tagName === 'SELECT' && (code === KEYS.UP || code === KEYS.DOWN)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (typing) focused.blur();
+      move(DIRECTIONS[code]);
+      return;
+    }
+    if (code === KEYS.ENTER) {
+      if (typing) return; // l'OK valide le formulaire normalement
+      if (current && current.alive()) {
+        e.preventDefault();
+        e.stopPropagation(); // sinon le lecteur bascule en plein écran
+        current.activate();
+        setTimeout(drawRing, 300);
+      }
+      return;
+    }
+    if (code === KEYS.BACK) {
+      if (typing) { e.preventDefault(); focused.blur(); return; }
+      if (document.getElementById('auth-form')) return; // laisse la TV quitter l'appli
+      e.preventDefault();
+      history.back();
+      return;
+    }
+    if (code === KEYS.PLAY_PAUSE || code === KEYS.PLAY || code === KEYS.PAUSE) {
+      if (playPause()) e.preventDefault();
+      return;
+    }
+    if (code === KEYS.RED) {
+      e.preventDefault();
+      forgetCreds();
+    }
+  }
+
+  function start() {
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('scroll', drawRing, true);
+    window.addEventListener('resize', drawRing);
+    setInterval(drawRing, 300); // le lecteur bouge tout seul
+    handleLoginPage();
+    if (!current) move('down');
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
