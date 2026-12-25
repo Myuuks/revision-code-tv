@@ -1,12 +1,9 @@
-// Révision Code TV : le vrai code, chargé par userScript.js depuis GitHub.
-// Flèches = se déplacer, OK = cliquer, Retour = page précédente,
-// Lecture/Pause = la série en cours. Les identifiants restent sur la TV.
 (function () {
   'use strict';
   if (window.top !== window || window.__revisionCodeTv) return;
   window.__revisionCodeTv = true;
 
-  var VERSION = '1.4.3'; // affichée à l'ouverture : dit quelle version la TV a chargée
+  var VERSION = '1.4.3';
   var KEYS = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
     BACK: 10009, RED: 403, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19
@@ -19,23 +16,17 @@
   var CLICKABLE = 'a[href], button, input:not([type=hidden]), select, textarea, video, ' +
     '[onclick], [role=button], [role=link], [role=radio], [role=checkbox], [tabindex]';
 
-  // Une "cible" = quelque chose qu'on peut sélectionner : un élément HTML,
-  // ou un bouton dessiné dans le lecteur de séries (canvas EaselJS).
-  // { key, rect(): DOMRect-like, activate(), focusable? }
 
-  // ---------- Cibles HTML ----------
   function isVisible(el) {
     var r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) return false;
     var s = getComputedStyle(el);
-    // checkVisibility voit aussi un parent transparent ou masqué.
     if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0' &&
       !el.disabled && el.getAttribute('tabindex') !== '-1' && el.getAttribute('aria-hidden') !== 'true' &&
       !isEmptyBox(el, s);
   }
 
-  // Une zone cliquable sans rien dedans (ni texte, ni image, ni fond) : invisible à l'écran.
   function isEmptyBox(el, s) {
     if (/^(INPUT|SELECT|TEXTAREA|VIDEO|CANVAS|IMG|svg)$/.test(el.tagName)) return false;
     if (el.textContent.trim() || el.querySelector('img, svg, canvas, video, input, i')) return false;
@@ -44,7 +35,6 @@
     return !painted && !hasCssIcon(el);
   }
 
-  // Icône dessinée en CSS (::before d'une police d'icônes), sans texte dans la page.
   function hasCssIcon(el) {
     var nodes = [el].concat(Array.prototype.slice.call(el.querySelectorAll('*'), 0, 20));
     return nodes.some(function (n) {
@@ -55,8 +45,6 @@
     });
   }
 
-  // La fenêtre (pop-up) ouverte au premier plan, s'il y en a une.
-  // Recalculée au plus toutes les 100 ms : elle sert pour chaque élément de la page.
   var dialogCache = { time: 0, value: null };
   function openDialog() {
     if (Date.now() - dialogCache.time > 100) {
@@ -75,9 +63,6 @@
     return null;
   }
 
-  // Fenêtre faite maison (celle « Reprendre votre dernière série ») : au centre de
-  // l'écran, un bloc en position fixe qui contient des boutons. La page normale,
-  // elle, défile : rien n'y est fixe au centre.
   function centerLayer() {
     var hit = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
     var layer = null;
@@ -87,13 +72,11 @@
     return layer && layer.querySelector(CLICKABLE) ? layer : null;
   }
 
-  // Fenêtre ouverte : seul son contenu compte, le reste de la page est derrière.
   function reachable(el) {
     var dialog = openDialog();
     return (!dialog || dialog.contains(el)) && isVisible(el) && !isCovered(el);
   }
 
-  // Caché derrière une fenêtre (pop-up, fond grisé) : ce qui est au centre n'est pas lui.
   function isCovered(el, r) {
     r = r || el.getBoundingClientRect();
     var x = r.left + r.width / 2;
@@ -114,7 +97,6 @@
       (el.tagName === 'INPUT' && /^(text|password|email|search|number|tel|url)$/i.test(el.type)));
   }
 
-  // Appui complet au centre de l'élément, comme un doigt ou une souris.
   function press(el) {
     var r = el.getBoundingClientRect();
     var init = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
@@ -135,16 +117,14 @@
         if (el.matches('input, textarea, select, a, button')) el.focus({ preventScroll: true });
       },
       activate: function () {
-        if (isTextField(el)) { el.focus(); el.click(); return; } // ouvre le clavier de la TV
+        if (isTextField(el)) { el.focus(); el.click(); return; }
         if (el.tagName === 'VIDEO') { if (el.paused) el.play(); else el.pause(); return; }
         if (el.matches('a[href], button, input, select, label')) { el.click(); return; }
-        press(el); // bloc rendu cliquable par le site : il peut écouter l'appui, pas le clic
+        press(el);
       }
     };
   }
 
-  // Boutons sans balise ni curseur de bouton (« Lancer ! » de la fenêtre Reprendre) :
-  // on les reconnaît à leur nom de style, à un clic jQuery, ou à leur allure.
   function looksLikeButton(el) {
     return typeof el.className === 'string' && /(^|[\s_-])(btn|button|bouton)/i.test(el.className);
   }
@@ -155,7 +135,6 @@
     return !!(events && (events.click || events.mousedown || events.touchstart || events.tap));
   }
 
-  // Petit bloc coloré avec un texte court : l'allure d'un bouton.
   function isColoredLabel(el) {
     var text = el.textContent.trim();
     if (!text || text.length > 30 || el.children.length > 2) return false;
@@ -169,7 +148,7 @@
 
   function htmlTargets() {
     var found = Array.prototype.slice.call(document.querySelectorAll(CLICKABLE));
-    var others = document.querySelectorAll('a, div, span, li, img, svg, td, label, p'); // a : liens sans href (« Lancer ! »)
+    var others = document.querySelectorAll('a, div, span, li, img, svg, td, label, p');
     var dialog = openDialog();
     for (var i = 0; i < others.length; i++) {
       if (hasPointerCursor(others[i]) || looksLikeButton(others[i]) || hasJqueryClick(others[i]) ||
@@ -179,26 +158,22 @@
     }
     var usable = found.filter(function (el, i) {
       if (found.indexOf(el) !== i) return false;
-      if (el.tagName === 'CANVAS' && window.stage) return false; // remplacé par ses boutons
+      if (el.tagName === 'CANVAS' && window.stage) return false;
       return reachable(el);
     });
-    // Un bloc cliquable qui contient des boutons : on garde les boutons, pas le bloc.
     var kept = usable.filter(function (el) {
       return !usable.some(function (other) { return other !== el && el.contains(other); });
     });
-    // La croix de fermeture en dernier : à l'ouverture, on tombe sur un vrai bouton.
     return kept.filter(function (el) { return !el.matches(DISMISS); })
       .concat(kept.filter(function (el) { return el.matches(DISMISS); }))
       .map(htmlTarget);
   }
 
-  // ---------- Cibles du lecteur de séries (canvas) ----------
   function playerCanvas() {
     var stage = window.stage;
     return stage && stage.canvas && document.contains(stage.canvas) ? stage.canvas : null;
   }
 
-  // Rectangle d'un objet EaselJS, en pixels du canvas.
   function stageRect(obj) {
     var b = obj.getBounds && obj.getBounds();
     if (b) {
@@ -206,7 +181,6 @@
       var p2 = obj.localToGlobal(b.x + b.width, b.y + b.height);
       return { x1: Math.min(p1.x, p2.x), y1: Math.min(p1.y, p2.y), x2: Math.max(p1.x, p2.x), y2: Math.max(p1.y, p2.y) };
     }
-    // Boutons de la barre : des formes centrées sans taille déclarée.
     var kids = (obj.children || []).filter(function (c) { return c.visible; });
     if (!kids.length) return null;
     var cx = 0;
@@ -255,7 +229,6 @@
     return obj.enabled !== false;
   }
 
-  // Le lecteur écoute les vrais événements souris du canvas : on les simule.
   function tap(canvas, x, y) {
     var init = { clientX: x, clientY: y, bubbles: true, cancelable: true, view: window, button: 0 };
     canvas.dispatchEvent(new MouseEvent('mousedown', init));
@@ -275,13 +248,12 @@
           (obj.hasEventListener('mousedown') || obj.hasEventListener('click'))) {
         var t = canvasTarget(canvas, obj);
         var r = t.rect();
-        var small = r.width * r.height < cr.width * cr.height * 0.25; // pas le fond entier
+        var small = r.width * r.height < cr.width * cr.height * 0.25;
         var inside = r.right > cr.left && r.left < cr.right && r.bottom > cr.top && r.top < cr.bottom;
         if (r.width > 4 && small && inside && obj.enabled !== false && !isCovered(canvas, r)) found.push(t);
       }
       (obj.children || []).forEach(walk);
     })(window.stage);
-    // Barre cachée pendant la lecture : on garde le canvas pour pouvoir l'appeler.
     if (!found.length && !isCovered(canvas)) {
       found.push({
         key: canvas,
@@ -298,15 +270,12 @@
   }
 
 
-  // ---------- Sélection et repère visuel ----------
   var ring = document.createElement('div');
   ring.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;' +
     'border:5px solid #ffcc00;border-radius:8px;box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 24px #ffcc00;' +
     'display:none';
   var current = null;
 
-  // En plein écran, seul l'élément plein écran (#playerdiv du lecteur) est affiché :
-  // le cadre et le bandeau doivent y être, sinon ils deviennent invisibles.
   function overlayHost() {
     var full = document.fullscreenElement || document.webkitFullscreenElement;
     return full && full.tagName !== 'CANVAS' && full.tagName !== 'VIDEO' ? full : document.body;
@@ -347,7 +316,6 @@
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
-  // Le plus proche dans la direction, en pénalisant l'écart sur l'autre axe.
   function nearest(direction, from, list) {
     var a = center(from);
     var best = null;
@@ -385,7 +353,6 @@
     }
     current = stillThere;
     var notCurrent = function (t) { return !sameAs(t, current); };
-    // Dans le lecteur, on reste dans le lecteur tant qu'il y a un bouton dans cette direction.
     var next = inPlayer.indexOf(stillThere) !== -1 ? nearest(direction, current.rect(), inPlayer.filter(notCurrent)) : null;
     next = next || nearest(direction, current.rect(), list.filter(notCurrent));
     if (next) return select(next);
@@ -410,7 +377,6 @@
     return true;
   }
 
-  // ---------- Connexion automatique ----------
   function loadCreds() {
     try { return JSON.parse(localStorage.getItem(CREDS_KEY)); } catch (e) { return null; }
   }
@@ -452,7 +418,7 @@
   function handleLoginPage() {
     var form = document.getElementById('auth-form');
     if (!form) {
-      sessionStorage.removeItem(TRIED_KEY); // connecté : on réarme la connexion auto
+      sessionStorage.removeItem(TRIED_KEY);
       return;
     }
     var user = document.getElementById('auth-identifier-input');
@@ -486,7 +452,6 @@
     if (submit) submit.click(); else form.submit();
   }
 
-  // Retour ferme d'abord une fenêtre ouverte, au lieu de quitter la page.
   function closePopup() {
     var buttons = document.querySelectorAll(DISMISS);
     for (var i = 0; i < buttons.length; i++) {
@@ -500,7 +465,6 @@
     return false;
   }
 
-  // Touche verte : ce qui est sélectionné, pour comprendre un écran qui bloque (photo à envoyer).
   function describeSelection() {
     var el = current && current.key;
     var what = !el ? 'rien' : el.tagName ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
@@ -527,8 +491,6 @@
       (st.position !== 'static' ? '[' + st.position + ']' : '');
   }
 
-  // Pourquoi les « Lancer ! » ne sont pas sélectionnables : leur construction et
-  // chaque test qu'ils passent ou ratent, pour corriger depuis une photo.
   function describeLaunchButtons() {
     var all = document.querySelectorAll('body *');
     var found = [];
@@ -556,14 +518,12 @@
     }).join(' ');
   }
 
-  // ---------- Télécommande ----------
   function onKey(e) {
     var code = e.keyCode;
     var focused = document.activeElement;
     var typing = isTextField(focused);
 
     if (DIRECTIONS[code]) {
-      // Dans un champ, gauche/droite déplacent le curseur du texte.
       if (typing && (code === KEYS.LEFT || code === KEYS.RIGHT)) return;
       if (focused && focused.tagName === 'SELECT' && (code === KEYS.UP || code === KEYS.DOWN)) return;
       e.preventDefault();
@@ -573,10 +533,10 @@
       return;
     }
     if (code === KEYS.ENTER) {
-      if (typing) return; // l'OK valide le formulaire normalement
+      if (typing) return;
       if (current && current.alive()) {
         e.preventDefault();
-        e.stopPropagation(); // sinon le lecteur bascule en plein écran
+        e.stopPropagation();
         current.activate();
         setTimeout(drawRing, 300);
       }
@@ -585,7 +545,7 @@
     if (code === KEYS.BACK) {
       if (typing) { e.preventDefault(); focused.blur(); return; }
       if (closePopup()) { e.preventDefault(); return; }
-      if (document.getElementById('auth-form')) return; // laisse la TV quitter l'appli
+      if (document.getElementById('auth-form')) return;
       e.preventDefault();
       history.back();
       return;
@@ -610,8 +570,6 @@
     window.addEventListener('resize', drawRing);
     document.addEventListener('fullscreenchange', drawRing);
     document.addEventListener('webkitfullscreenchange', drawRing);
-    // Le lecteur bouge tout seul, et une fenêtre peut recouvrir la sélection :
-    // dans ce cas, on saute sur le premier bouton encore accessible.
     setInterval(function () {
       if (current && !current.alive()) {
         current = null;

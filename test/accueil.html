@@ -13,29 +13,23 @@
 <div class="carte" onclick="this.textContent='carte cliquée'"></div>
 <button id="ouvrir" onclick="document.getElementById('fenetre').classList.add('in')">Reprendre</button>
 
-<!-- Comme la fenêtre « Reprendre votre dernière série » du site. -->
 <div class="modal" id="fenetre" tabindex="-1">
   <div class="modal-backdrop"></div>
   <div class="modal-content">
     <button type="button" class="close" data-dismiss="modal"
       onclick="document.getElementById('fenetre').classList.remove('in')">×</button>
-    <!-- Pièges vus sur la TV : zones cliquables présentes mais invisibles. -->
     <a href="#" id="piege-vide" style="position:absolute;left:100px;top:60px;width:180px;height:160px"></a>
     <div style="opacity:0"><button id="piege-transparent">caché</button></div>
     <h3>Mode pédagogique</h3><button id="lancer1" onclick="this.textContent='lancé 1'">Lancer !</button>
     <h3>Mode examen</h3><button id="lancer2" onclick="this.textContent='lancé 2'">Lancer !</button>
   </div>
 </div>
-<!-- Fenêtre faite maison, comme sur la TV : la page s'estompe, rien ne la recouvre,
-     et la fenêtre n'a aucune classe connue. -->
 <button id="ouvrir2" onclick="document.getElementById('maison').style.display='block';document.getElementById('page').style.opacity='.4'">Reprendre (maison)</button>
 <div id="maison" style="display:none;position:fixed;left:15%;top:15%;width:50%;height:60%;background:#fff;padding:20px;box-shadow:0 0 30px #000">
   <button id="maison1" onclick="this.textContent='maison lancé 1'">Lancer !</button>
   <button id="maison2" onclick="this.textContent='maison lancé 2'">Lancer !</button>
-  <!-- Faux boutons : de simples blocs que le site rend cliquables par script. -->
   <div style="margin:20px"><div id="bloc-appui" style="display:inline-block;background:#1bc0dd;color:#fff;padding:10px 20px">Lancer !</div></div>
   <div style="margin:20px"><div id="bloc-btn" class="mode-btn-lancer">Lancer !</div></div>
-  <!-- Comme sur la TV : un lien sans href, rendu cliquable par le site. -->
   <p style="text-align:center"><a id="lien-btn" class="btn btn-info btn-lg" style="cursor:pointer;background:#01abc4;color:#fff;padding:10px">Lancer !</a></p>
 </div>
 <script>
@@ -44,7 +38,6 @@
   document.getElementById('lien-btn').addEventListener('click', function () { this.textContent = 'lien lancé'; });
 </script>
 <div id="page"><button id="tuile" style="position:relative;left:0;width:200px;height:120px">Tuile du fond</button></div>
-<!-- Comme le lecteur de séries : un bloc mis en plein écran. -->
 <div id="playerdiv" style="background:#333;padding:20px">
   <button id="plein-ecran" onclick="document.getElementById('playerdiv').requestFullscreen()">Plein écran</button>
   <button id="lecteur-ok" onclick="this.textContent='lecteur cliqué'">Réponse A</button>

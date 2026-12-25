@@ -1,7 +1,3 @@
-// Révision Code TV : lanceur injecté par TizenBrew dans chaque page du site élève.
-// Il ne change (presque) jamais : il charge le vrai code (app.js) depuis GitHub,
-// où une correction est visible en 5 minutes. jsDelivr, lui, peut garder une
-// ancienne version de la branche pendant des heures.
 (function () {
   'use strict';
   if (window.top !== window || window.__revisionCodeTvLoader) return;
@@ -9,7 +5,7 @@
 
   var SOURCES = [
     'https://raw.githubusercontent.com/Myuuks/revision-code-tv/main/app.js',
-    'https://cdn.jsdelivr.net/gh/Myuuks/revision-code-tv@main/app.js' // secours si GitHub ne répond pas
+    'https://cdn.jsdelivr.net/gh/Myuuks/revision-code-tv@main/app.js'
   ];
 
   function load(i) {
